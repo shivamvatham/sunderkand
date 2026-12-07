@@ -8,6 +8,10 @@ Run `npm start` (or `python3 -m http.server 5173 --bind 127.0.0.1`), then open h
 
 Microphone recognition needs HTTPS or localhost and a supported browser. Browser recognition generally requires internet access and may send audio to the browser vendor. The site itself does not record, store, or upload audio. Recognition availability, quotas, and Hindi accuracy depend on the browser/provider; there is no paid speech API integrated here.
 
+## Microphone troubleshooting
+
+If LAST HEARD stays empty, no transcript has reached the matcher. Use **Check microphone · 10 seconds** to measure local input volume. This pauses speech recognition and does not record or upload audio. A detected level only confirms input sound, not recognition of words. Check the reported input device, then try speaking a plain Hindi sentence using Start listening. If direct speech works but recorded chanting does not, try clearer voice-focused playback at moderate volume with less music. This build cannot guarantee browser transcription of sung or recorded chanting.
+
 ## Features
 
 - Complete 712-line traditional text, including introductory verses, invocation, and the 60 numbered doha/soratha sections.
