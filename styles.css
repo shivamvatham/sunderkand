@@ -992,3 +992,13 @@ footer a {
     .mobile-dock button { font-size: 13px; }
     .settings .text-button, .tools .text-button { font-size: 14px; }
 }
+
+.site-version {
+    flex-basis: 100%;
+    text-align: center;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}

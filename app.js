@@ -1,5 +1,5 @@
-import {verses as originalVerses} from './text-data.js';
-import {TextTracker,normalize} from './matcher.js';
+import {verses as originalVerses} from './text-data.js?v=1.1.0';
+import {TextTracker,normalize} from './matcher.js?v=1.1.0';
 const $=id=>document.getElementById(id);
 const storage={get(key,fallback){try{return JSON.parse(localStorage.getItem('saathi:'+key))??fallback;}catch{return fallback;}},set(key,value){try{localStorage.setItem('saathi:'+key,JSON.stringify(value));}catch{/* Reading still works when storage is unavailable. */}}};
 let verses=storage.get('custom',null)||originalVerses;
