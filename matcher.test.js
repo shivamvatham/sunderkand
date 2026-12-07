@@ -90,3 +90,29 @@ test('manual selection overrides starting-line discovery',()=>{
  assert.equal(t.locating,false);
  assert.equal(t.match(verses[index].text,{now:1000}).index,index);
 });
+test('matches split Sanskrit compounds, nukta/ri variants and two-word nearby bursts',()=>{
+ const t=new TextTracker(verses);
+ t.select(0);
+ assert.equal(t.match('प्रणव पवन कुमार',{final:true,now:1000}).index,0);
+ assert.equal(t.match('जासु हिरदय आगार',{final:true,now:2000}).index,1);
+ const shloka=find('अतुलितबलधामं');
+ t.select(shloka-1);
+ assert.equal(t.match('अतुलित बल धामम हेम शैलाभ देहम',{final:true,now:3000}).index,shloka);
+ const jam=find('जामवंत के बचन');
+ t.select(jam-1);
+ const burst=t.match('सुनि हनुमंत',{final:true,now:4000});
+ assert.equal(burst.accepted,true);assert.equal(burst.index,jam);
+});
+test('matchCandidates picks a stronger alternative when primary result is misheard',()=>{
+ const t=new TextTracker(verses);const jam=find('जामवंत के बचन');
+ t.select(jam-1);
+ const r=t.matchCandidates(['जाओ अंत के वचन छुआ है','जामवंत के बचन सुहाए'],{final:true,now:1000});
+ assert.equal(r.accepted,true);assert.equal(r.index,jam);
+});
+test('rejects unrelated conversational Hindi speech',()=>{
+ const t=new TextTracker(verses);t.select(10);
+ for(const noise of ['आज मौसम बहुत अच्छा है','जय श्री राम','बोलो सियावर रामचंद्र की जय']){
+  const r=t.match(noise,{final:true,now:1000});
+  assert.equal(r.accepted,false,noise);
+ }
+});

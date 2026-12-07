@@ -9,14 +9,14 @@
     <title>Sunderkand Saathi · सुंदरकाण्ड साथी</title>
     <link rel="icon"
         href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%238c3728'/%3E%3Ctext x='32' y='45' text-anchor='middle' fill='%23fff7e9' font-size='42'%3Eॐ%3C/text%3E%3C/svg%3E">
-    <link rel="stylesheet" href="styles.css?v=2.0.1">
-    <script type="module" src="app.js?v=2.0.1"></script>
+    <link rel="stylesheet" href="styles.css?v=2.1.0">
+    <script type="module" src="app.js?v=2.1.0"></script>
 </head>
 
 <body>
     <header class="topbar"><a class="brand" href="./"><span class="brand-icon">ॐ</span><span>Sunderkand
                 <b>Saathi</b><small>आपके पाठ का साथी</small></span></a>
-        <div class="header-right"><span class="free-tag">FREE · ON-DEVICE WHISPER</span><button id="theme" class="icon-button"
+        <div class="header-right"><span class="free-tag">FREE · NO SIGN-UP</span><button id="theme" class="icon-button"
                 aria-label="Toggle dark theme" title="Change theme">◐</button></div>
     </header>
     <main>
@@ -28,7 +28,7 @@
             <textarea id="live-transcript" rows="1" readonly spellcheck="false"
                 aria-describedby="live-transcript-help"
                 placeholder="Waiting for recognized words…"></textarea>
-            <p id="live-transcript-help">Shows recognized words from the selected engine. Whisper updates after audio segments; browser speech can include partial results. An empty field means no words have been returned yet.</p>
+            <p id="live-transcript-help">Shows words recognized by your browser, including partial results. An empty field means no words have been returned yet.</p>
         </section>
         <section class="intro">
             <div class="eyebrow"><span></span> A LITTLE TECHNOLOGY. A DEEPER CONNECTION.</div>
@@ -45,29 +45,25 @@
                     <h2 id="status-title">Aap padhiye, hum saath hain.</h2>
                     <p id="status-description">Turn on your microphone and begin anywhere. We will find and highlight your line.
                     </p>
-                    <div class="recognition-options">
-                        <label for="engine">Recognition engine</label>
-                        <select id="engine"><option value="whisper" selected>Whisper · On this device</option><option value="browser">Browser speech · Fallback</option></select>
-                        <div id="whisper-model-setting">
-                            <label for="whisper-model">Whisper model</label>
-                            <select id="whisper-model"><option value="small" selected>Small · Larger download, more processing</option><option value="base">Base · Smaller and faster</option><option value="tiny">Tiny · Smallest, lower accuracy</option></select>
-                            <label for="whisper-device">Processor</label>
-                            <select id="whisper-device"><option value="wasm" selected>CPU · Compatible startup</option><option value="webgpu">GPU · Faster if supported</option></select>
-                            <p>First use downloads model files, potentially hundreds of MB. Speed depends on your device. Fast chanting needs testing.</p>
+                    <div class="source-controls">
+                        <label for="source-mode">Listening source</label>
+                        <select id="source-mode" aria-label="Choose audio source">
+                            <option value="mic" selected>Microphone · Voice or speaker</option>
+                            <option value="tab">Browser tab · YouTube or video</option>
+                            <option value="file">Recording file · Audio or video</option>
+                        </select>
+                        <div id="recording-file-box" class="recording-box" hidden>
+                            <input id="recording-file" type="file" accept="audio/*,video/*" aria-label="Choose audio or video recording">
+                            <audio id="recording-audio" controls preload="metadata" hidden></audio>
                         </div>
                     </div>
-                    <div id="model-download" class="model-download" hidden>
-                        <label id="model-progress-label" for="model-progress">Downloading model…</label>
-                        <progress id="model-progress" max="100" value="0"></progress>
-                    </div>
                     <button id="listen" class="primary"><span aria-hidden="true">♩</span> Start listening</button>
-                    <p id="privacy" class="privacy">Whisper processes audio on this device. Model files download on first use; microphone audio is not uploaded or saved.</p>
-                    <div id="message" role="status" aria-live="polite"></div>
-                    <div id="whisper-input" class="whisper-input" hidden>
-                        <div><span>Microphone input</span><span id="audio-input-status">Waiting for audio…</span></div>
-                        <meter id="audio-input-level" min="0" max="100" value="0" aria-label="Live microphone input level"></meter>
+                    <p id="privacy" class="privacy">Your browser processes speech and may send audio to its speech provider. This site does not save audio.</p>
+                    <div id="input-meter-wrap" class="input-meter" hidden>
+                        <div><span>Audio input</span><span id="audio-input-status">Waiting for audio…</span></div>
+                        <meter id="audio-input-level" min="0" max="100" value="0" aria-label="Live audio input level"></meter>
                     </div>
-                    <button id="resume-mic" class="secondary" hidden>Resume microphone</button>
+                    <div id="message" role="status" aria-live="polite"></div>
                     <div class="heard"><span>LAST HEARD</span>
                         <p id="transcript">Your words will appear here…</p><small id="confidence">Waiting for your
                             voice</small>
@@ -119,9 +115,9 @@
                 </div>
             </section>
         </div>
-        <footer><span>Made for a more mindful पाठ <span class="footer-flower">✦</span> सुंदरकाण्ड साथी</span><span>Free Whisper recognition · Runs on your device</span><a
+        <footer><span>Made for a more mindful पाठ <span class="footer-flower">✦</span> सुंदरकाण्ड साथी</span><span>Free browser speech recognition · Best tested in Chrome</span><a
                 href="https://www.shriramayanmandir.org/sundarkand/" target="_blank"
-                rel="noopener noreferrer">Traditional text source</a><span class="site-version" aria-label="Website version 2.0.1">Version 2.0.1</span></footer>
+                rel="noopener noreferrer">Traditional text source</a><span class="site-version" aria-label="Website version 2.1.0">Version 2.1.0</span></footer>
     </main>
     <nav class="mobile-dock" aria-label="Reading controls">
         <button id="mobile-current" class="secondary">Current line</button>
