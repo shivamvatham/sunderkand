@@ -1,6 +1,6 @@
-import {WhisperRecognizer} from './whisper-recognizer.js?v=2.0.0';
-import {verses as originalVerses} from './text-data.js?v=2.0.0';
-import {TextTracker,normalize} from './matcher.js?v=2.0.0';
+import {WhisperRecognizer} from './whisper-recognizer.js?v=2.0.1';
+import {verses as originalVerses} from './text-data.js?v=2.0.1';
+import {TextTracker,normalize} from './matcher.js?v=2.0.1';
 const $=id=>document.getElementById(id);
 const storage={get(key,fallback){try{return JSON.parse(localStorage.getItem('saathi:'+key))??fallback;}catch{return fallback;}},set(key,value){try{localStorage.setItem('saathi:'+key,JSON.stringify(value));}catch{/* Reading still works when storage is unavailable. */}}};
 let verses=storage.get('custom',null)||originalVerses;
@@ -14,6 +14,8 @@ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 $('follow').checked=storage.get('follow',true);
 $('engine').value=storage.get('engine','whisper');
 if(!['whisper','browser'].includes($('engine').value))$('engine').value='whisper';
+$('whisper-device').value=storage.get('device','wasm');
+if(!['wasm','webgpu'].includes($('whisper-device').value))$('whisper-device').value='wasm';
 $('whisper-model').value=storage.get('model','small');
 if(!['tiny','base','small'].includes($('whisper-model').value))$('whisper-model').value='small';
 document.body.classList.toggle('dark',storage.get('dark',false));
@@ -71,7 +73,9 @@ function applySpeech(text,final){
 }
 function updateListeningUI(active){
  document.body.classList.toggle('listening',active);
- $('engine').disabled=active;$('whisper-model').disabled=active;
+ $('engine').disabled=active;$('whisper-model').disabled=active;$('whisper-device').disabled=active;
+ $('whisper-input').hidden=!active||$('engine').value!=='whisper';
+ if(!active){$('resume-mic').hidden=true;$('audio-input-level').value=0;$('audio-input-status').textContent='Microphone off';}
  if(!active)$('model-download').hidden=true;
  $('live-transcript-status').textContent=active?'Listening · Waiting for words':'Microphone off';
  $('listen').textContent=active?'Stop listening':'Start listening';$('listen').setAttribute('aria-pressed',String(active));
@@ -130,6 +134,8 @@ function updateEngine(){
 }
 $('engine').addEventListener('change',updateEngine);
 $('whisper-model').addEventListener('change',()=>storage.set('model',$('whisper-model').value));
+$('whisper-device').addEventListener('change',()=>storage.set('device',$('whisper-device').value));
+$('resume-mic').addEventListener('click',()=>{whisper?.resume().catch(error=>recognitionError(error));});
 $('listen').addEventListener('click',()=>{
  if(wantsListening){stopListening();setMessage('Listening stopped. Your reading position is saved.');return;}
  const local=$('engine').value==='whisper';
@@ -138,8 +144,21 @@ $('listen').addEventListener('click',()=>{
  wantsListening=true;retryCount=0;previousFinal='';$('live-transcript').value='';tracker.startTracking();$('transcript').textContent='Begin reciting from any line…';$('confidence').textContent='Finding your starting line across the full पाठ';setMessage('Requesting microphone access…');updateListeningUI(true);
  if(local){
   const current=new WhisperRecognizer({
-   onState:message=>{if(whisper!==current||!wantsListening)return;setMessage(message);$('live-transcript-status').textContent=message.startsWith('Whisper is listening')?'Whisper · Listening':message.includes('recognizing')?'Whisper · Recognizing…':'Whisper · Preparing';if(message.startsWith('Whisper is listening'))$('model-download').hidden=true;},
-   onProgress:progress=>{if(whisper!==current||!wantsListening)return;$('model-download').hidden=false;$('model-progress').value=progress;$('model-progress-label').textContent=`Downloading model · ${Math.round(progress)}% of current file`;},
+   onState:(message,{phase='loading'}={})=>{
+    if(whisper!==current||!wantsListening)return;
+    setMessage(message);
+    const labels={permission:'Allow microphone',capture:'Starting microphone',loading:'Loading Whisper model…',listening:'Whisper ready · Listening',processing:'Whisper · Transcribing…',quiet:'Whisper ready · Input too quiet',paused:'Microphone paused'};
+    $('live-transcript-status').textContent=labels[phase]||'Whisper · Waiting';
+    $('status-title').textContent=['permission','capture','loading'].includes(phase)?'Starting Whisper…':'Listening to your पाठ…';
+    $('resume-mic').hidden=phase!=='paused';
+    if(['listening','quiet','processing'].includes(phase))$('model-download').hidden=true;
+   },
+   onInput:({rms,seconds})=>{
+    if(whisper!==current||!wantsListening)return;
+    $('audio-input-level').value=Math.min(100,Math.round(rms*600));
+    $('audio-input-status').textContent=(rms>=0.002?'Sound detected':'Input is quiet')+` · ${Math.floor(seconds)}s captured`;
+   },
+   onProgress:progress=>{if(whisper!==current||!wantsListening)return;$('model-download').hidden=false;$('model-progress').value=progress;$('model-progress-label').textContent=`Downloading model · ${Math.round(progress)}% of current file`;$('live-transcript-status').textContent=`Downloading model · ${Math.round(progress)}%`;},
    onText:(text,info)=>{
     if(whisper!==current||!wantsListening)return;
     $('live-transcript').value=text;$('live-transcript-status').textContent=text.trim()?'Whisper · Recognized phrase':'Whisper · No words recognized';
@@ -154,7 +173,7 @@ $('listen').addEventListener('click',()=>{
    onError:error=>{if(whisper===current)recognitionError(error);},
   });
   whisper=current;
-  current.start($('whisper-model').value).catch(error=>{if(whisper===current)recognitionError(error);});
+  current.start($('whisper-model').value,$('whisper-device').value).catch(error=>{if(whisper===current)recognitionError(error);});
  }else startSession();
  showReader();
 });

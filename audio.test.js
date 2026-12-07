@@ -14,7 +14,7 @@ test('audio window caps backlog and preserves overlap plus newer audio',()=>{
  assert.deepEqual([...copied],[0,1,2,3,4,5]);
  window.discardBefore(8);assert.deepEqual([...window.samples],[8,9,10,11]);
 });
-function harness({ready=true,getUserMedia}={}) {
+function harness({ready=true,getUserMedia,loadTimeoutMs=180000}={}) {
  const track={stops:0,stop(){this.stops++;}},stream={getTracks:()=>[track]};
  const workers=[],contexts=[],nodes=[];
  class Context {
@@ -25,9 +25,9 @@ function harness({ready=true,getUserMedia}={}) {
  }
  class Node {constructor(){this.port={};nodes.push(this);}connect(){}disconnect(){this.disconnected=true;}}
  const workerFactory=()=>{const worker={messages:[],postMessage(data){this.messages.push(data);if(data.type==='load'&&ready)queueMicrotask(()=>this.onmessage({data:{type:'ready',device:'wasm'}}));},terminate(){this.terminated=true;}};workers.push(worker);return worker;};
- const errors=[],texts=[];
- const recognizer=new WhisperRecognizer({workerFactory,mediaDevices:{getUserMedia:getUserMedia|| (async()=>stream)},AudioContextClass:Context,WorkletNodeClass:Node,onError:error=>errors.push(error),onText:text=>texts.push(text)});
- return {recognizer,track,stream,workers,contexts,nodes,errors,texts};
+ const errors=[],texts=[],inputs=[],states=[];
+ const recognizer=new WhisperRecognizer({loadTimeoutMs,onInput:input=>inputs.push(input),onState:(message,state)=>states.push({message,...state}),workerFactory,mediaDevices:{getUserMedia:getUserMedia|| (async()=>stream)},AudioContextClass:Context,WorkletNodeClass:Node,onError:error=>errors.push(error),onText:text=>texts.push(text)});
+ return {recognizer,track,stream,workers,contexts,nodes,errors,texts,inputs,states};
 }
 test('Whisper capture forwards actual sample rate and releases all resources on stop',async()=>{
  const h=harness();await h.recognizer.start('base');
@@ -52,4 +52,32 @@ test('stopping during model loading cancels cleanly without a spurious error',as
  const h=harness({ready:false});const starting=h.recognizer.start();
  await new Promise(resolve=>setImmediate(resolve));h.recognizer.stop();await starting;
  assert.equal(h.track.stops,1);assert.deepEqual(h.errors,[]);
+});
+
+test('audio capture and levels work while the model is still loading',async()=>{
+ const h=harness({ready:false});const starting=h.recognizer.start('small');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.nodes.length,1);
+ h.nodes[0].port.onmessage({data:new Float32Array(2048).fill(0.2)});
+ assert.ok(h.inputs[0].rms>0.19);
+ assert.ok(h.inputs[0].seconds>0);
+ assert.equal(h.workers[0].messages.length,1,'Audio must not enter a model that is not ready');
+ assert.equal(h.workers[0].messages[0].device,'wasm');
+ h.workers[0].onmessage({data:{type:'ready',device:'wasm'}});await starting;
+ h.nodes[0].port.onmessage({data:new Float32Array(2048).fill(0.2)});
+ assert.equal(h.workers[0].messages[1].type,'audio');h.recognizer.stop();
+});
+test('quiet audio reports a ready-but-quiet state instead of model loading',async()=>{
+ const h=harness();await h.recognizer.start();
+ h.workers[0].onmessage({data:{type:'silence'}});
+ assert.equal(h.states.at(-1).phase,'quiet');assert.match(h.states.at(-1).message,/ready/);
+ h.recognizer.stop();
+});
+test('a stalled model initialization times out and releases the microphone',async()=>{
+ const h=harness({ready:false,loadTimeoutMs:10});
+ // Keep the test alive while the normally unreferenced safety timer runs.
+ const keepAlive=setTimeout(()=>{},1000);
+ try{await assert.rejects(h.recognizer.start(),/did not finish loading/);}
+ finally{clearTimeout(keepAlive);}
+ assert.equal(h.track.stops,1);assert.equal(h.workers[0].terminated,true);
 });

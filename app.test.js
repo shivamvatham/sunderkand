@@ -38,7 +38,7 @@ function boot({supported=true,engine='browser'}={}) {
  }
  class WhisperRecognizer {
   constructor(callbacks){this.callbacks=callbacks;whisperSessions.push(this);}
-  async start(model){this.model=model;this.started=true;this.callbacks.onState('Whisper is listening on CPU.');}
+  async start(model){this.model=model;this.started=true;this.callbacks.onState('Whisper model ready on CPU.',{phase:'listening'});}
   stop(){this.stopped=true;}
  }
  const document={getElementById:id=>elements.get(id)||null,createElement:()=>new Element(),createDocumentFragment:()=>Object.assign(new Element(),{fragment:true}),body:new Element(),documentElement:new Element(),querySelector:()=>new Element()};
@@ -91,4 +91,14 @@ test('Whisper errors restore controls and show a retryable error',()=>{
  whisperSessions[0].callbacks.onError(new Error('Model download unavailable'));
  assert.equal(elements.get('listen').attrs['aria-pressed'],'false');assert.equal(elements.get('engine').disabled,false);
  assert.match(elements.get('message').textContent,/Model download unavailable/);
+});
+
+test('Whisper quiet input never appears as preparing or downloading',()=>{
+ const {elements,whisperSessions}=boot({engine:'whisper'});elements.get('listen').click();
+ whisperSessions[0].callbacks.onState('Input is quiet',{phase:'quiet'});
+ assert.equal(elements.get('live-transcript-status').textContent,'Whisper ready · Input too quiet');
+ assert.equal(elements.get('model-download').hidden,true);
+ whisperSessions[0].callbacks.onInput({rms:0.02,seconds:3});
+ assert.ok(elements.get('audio-input-level').value>0);
+ assert.match(elements.get('audio-input-status').textContent,/Sound detected/);
 });

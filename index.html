@@ -9,8 +9,8 @@
     <title>Sunderkand Saathi · सुंदरकाण्ड साथी</title>
     <link rel="icon"
         href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%238c3728'/%3E%3Ctext x='32' y='45' text-anchor='middle' fill='%23fff7e9' font-size='42'%3Eॐ%3C/text%3E%3C/svg%3E">
-    <link rel="stylesheet" href="styles.css?v=2.0.0">
-    <script type="module" src="app.js?v=2.0.0"></script>
+    <link rel="stylesheet" href="styles.css?v=2.0.1">
+    <script type="module" src="app.js?v=2.0.1"></script>
 </head>
 
 <body>
@@ -51,6 +51,8 @@
                         <div id="whisper-model-setting">
                             <label for="whisper-model">Whisper model</label>
                             <select id="whisper-model"><option value="small" selected>Small · Larger download, more processing</option><option value="base">Base · Smaller and faster</option><option value="tiny">Tiny · Smallest, lower accuracy</option></select>
+                            <label for="whisper-device">Processor</label>
+                            <select id="whisper-device"><option value="wasm" selected>CPU · Compatible startup</option><option value="webgpu">GPU · Faster if supported</option></select>
                             <p>First use downloads model files, potentially hundreds of MB. Speed depends on your device. Fast chanting needs testing.</p>
                         </div>
                     </div>
@@ -61,6 +63,11 @@
                     <button id="listen" class="primary"><span aria-hidden="true">♩</span> Start listening</button>
                     <p id="privacy" class="privacy">Whisper processes audio on this device. Model files download on first use; microphone audio is not uploaded or saved.</p>
                     <div id="message" role="status" aria-live="polite"></div>
+                    <div id="whisper-input" class="whisper-input" hidden>
+                        <div><span>Microphone input</span><span id="audio-input-status">Waiting for audio…</span></div>
+                        <meter id="audio-input-level" min="0" max="100" value="0" aria-label="Live microphone input level"></meter>
+                    </div>
+                    <button id="resume-mic" class="secondary" hidden>Resume microphone</button>
                     <div class="heard"><span>LAST HEARD</span>
                         <p id="transcript">Your words will appear here…</p><small id="confidence">Waiting for your
                             voice</small>
@@ -114,7 +121,7 @@
         </div>
         <footer><span>Made for a more mindful पाठ <span class="footer-flower">✦</span> सुंदरकाण्ड साथी</span><span>Free Whisper recognition · Runs on your device</span><a
                 href="https://www.shriramayanmandir.org/sundarkand/" target="_blank"
-                rel="noopener noreferrer">Traditional text source</a><span class="site-version" aria-label="Website version 2.0.0">Version 2.0.0</span></footer>
+                rel="noopener noreferrer">Traditional text source</a><span class="site-version" aria-label="Website version 2.0.1">Version 2.0.1</span></footer>
     </main>
     <nav class="mobile-dock" aria-label="Reading controls">
         <button id="mobile-current" class="secondary">Current line</button>

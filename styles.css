@@ -1041,3 +1041,8 @@ footer a {
  .companion .primary { grid-column: 1 / -1; margin-top: 12px; }
  .recognition-options select { font-size: 16px; }
 }
+
+.whisper-input { margin: 12px 0 18px; text-align: left; }
+.whisper-input > div { display: flex; flex-wrap: wrap; gap: 5px 12px; justify-content: space-between; font-size: 12px; line-height: 1.7; color: var(--muted); }
+.whisper-input meter { display: block; width: 100%; height: 14px; margin-top: 5px; accent-color: var(--accent); }
+@media(max-width:900px) { .companion .whisper-input, .companion #resume-mic { grid-column: 1 / -1; } }
