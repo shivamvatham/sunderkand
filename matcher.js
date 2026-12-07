@@ -32,28 +32,66 @@ function scoreLine(query,target) {
   }
   return best;
 }
+function grams(text) {
+  const compact=text.replace(/\s/g,'');
+  return new Set(Array.from({length:Math.max(0,compact.length-1)},(_,i)=>compact.slice(i,i+2)));
+}
 export class TextTracker {
-  constructor(lines) {this.lines=lines.map(x=>normalize(x.text));this.position=0;this.pending=null;}
-  select(index) {this.position=Math.max(0,Math.min(index,this.lines.length-1));this.pending=null;}
-  match(transcript,{final=false}={}) {
+  constructor(lines) {
+    this.lines=lines.map(x=>normalize(x.text));
+    this.grams=this.lines.map(grams);
+    this.position=0;this.startTracking();
+  }
+  startTracking() {
+    // A saved highlight is a reading bookmark, not evidence of where this reciter starts.
+    this.locating=true;this.pending=null;this.lastGlobal=-Infinity;
+  }
+  select(index) {
+    this.position=Math.max(0,Math.min(index,this.lines.length-1));
+    this.locating=false;this.pending=null;this.lastGlobal=-Infinity;
+  }
+  match(transcript,{final=false,now=Date.now()}={}) {
     const q=normalize(transcript);
-    const rank=(start,end)=> {
-      const candidates=[];
-      for(let i=start;i<end;i++) candidates.push({index:i,score:scoreLine(q,this.lines[i])});
-      return candidates.sort((a,b)=>b.score-a.score || Math.abs(a.index-this.position)-Math.abs(b.index-this.position));
-    };
-    let candidates=rank(Math.max(0,this.position-3),Math.min(this.lines.length,this.position+15));
-    // Global recovery is allowed only for a strong, distinctive final transcript.
-    let distant=false;
-    if(final && candidates[0]?.score<0.73) {const global=rank(0,this.lines.length);if(global[0]?.score>0.87){candidates=global;distant=true;}}
-    const best=candidates[0];
-    const margin=best.score-(candidates[1]?.score||0);
-    if(best.score<0.72 || (margin<0.055 && best.index!==this.position)) return {index:this.position,score:best.score,accepted:false};
-    const jump=Math.abs(best.index-this.position);
-    if(jump>4 || distant) {
-      if(this.pending!==best.index && !(final && best.score>0.94 && margin>0.14)) {this.pending=best.index;return {index:this.position,score:best.score,accepted:false};}
+    const hold=(score=0,searching=false)=>({index:this.position,score,accepted:false,searching});
+    if(q.replace(/\s/g,'').length<7 || q.split(' ').length<2)return hold(0,this.locating);
+    if(this.pending && now-this.pending.time>12000)this.pending=null;
+    const rank=indices=>indices.map(index=>({index,score:scoreLine(q,this.lines[index])}))
+      .sort((a,b)=>b.score-a.score || Math.abs(a.index-this.position)-Math.abs(b.index-this.position));
+    const localIndices=Array.from({length:Math.min(this.lines.length,this.position+15)-Math.max(0,this.position-3)},(_,i)=>Math.max(0,this.position-3)+i);
+    const local=rank(localIndices);
+    let candidates=local,globalSearched=false;
+    // Check the whole text even when the browser has not finalized a long recitation.
+    // A cheap character shortlist keeps live recognition responsive on mobile.
+    if(final || now-this.lastGlobal>=700) {
+      this.lastGlobal=now;globalSearched=true;
+      const queryGrams=grams(q.split(' ').slice(-18).join(' '));
+      const shortlist=this.grams.map((target,index)=>{
+        let overlap=0;for(const gram of queryGrams)if(target.has(gram))overlap++;
+        return {index,overlap:overlap/Math.max(1,Math.min(queryGrams.size,target.size))};
+      }).sort((a,b)=>b.overlap-a.overlap).slice(0,48).map(x=>x.index);
+      const global=rank([...new Set([...shortlist,...localIndices])]);
+      if(this.locating || global[0].score>local[0].score+0.035)candidates=global;
     }
-    this.position=best.index;this.pending=null;
-    return {...best,accepted:true};
+    if(this.locating&&!globalSearched)return hold(0,true);
+    const best=candidates[0],margin=best.score-(candidates[1]?.score||0);
+    const distant=Math.abs(best.index-this.position)>4;
+    const needsConfirmation=distant||this.locating;
+    if(best.score<(needsConfirmation?0.77:0.72) || (margin<0.055 && (this.locating||best.index!==this.position))) {
+      return hold(best.score,globalSearched || Boolean(this.pending));
+    }
+    if(needsConfirmation) {
+      const strong=best.score>=0.92 && margin>=0.10 && q.split(' ').length>=4;
+      // The next spoken line can confirm a region: the reader need not repeat one line.
+      const confirmed=this.pending && Math.abs(this.pending.index-best.index)<=4 &&
+        (this.pending.query!==q || (final&&!this.pending.final) || now-this.pending.time>=700);
+      if(!strong&&!confirmed) {
+        if(!this.pending || this.pending.index!==best.index || this.pending.query!==q)
+          this.pending={index:best.index,query:q,final,time:now};
+        return hold(best.score,true);
+      }
+    }
+    const located=this.locating;
+    this.position=best.index;this.pending=null;this.locating=false;
+    return {...best,accepted:true,relocated:distant,located};
   }
 }

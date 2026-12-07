@@ -39,7 +39,7 @@ function showReader(){
 }
 function setPosition(index,manual=false){
  document.getElementById('line-'+position)?.classList.remove('active');document.getElementById('line-'+position)?.removeAttribute('aria-current');
- position=Math.max(0,Math.min(index,verses.length-1));tracker.select(position);
+ position=Math.max(0,Math.min(index,verses.length-1));if(manual)tracker.select(position);
  const line=document.getElementById('line-'+position);line?.classList.add('active');line?.setAttribute('aria-current','true');
  $('current-section').textContent=verses[position].section;
  const options=[...$('sections').options];$('sections').value=options.find(o=>o.textContent===verses[position].section)?.value||0;
@@ -56,16 +56,19 @@ function applySpeech(text,final){
  if(!text.trim())return;
  const result=tracker.match(text,{final});
  if(result.accepted){
-  if(result.index!==position)setPosition(result.index);
-  $('confidence').textContent=result.score>=.88?'Strong text match · Following your voice':'Text match found · Following your voice';
- }else $('confidence').textContent='Waiting for a clearer phrase · Holding your place';
+  if(result.index!==position){
+   if($('follow').checked && $('search').value)clearSearch();
+   setPosition(result.index);
+  }
+  $('confidence').textContent=result.located?'Found your starting line · Following your voice':result.relocated?'Found your place elsewhere in the text':result.score>=.88?'Strong text match · Following your voice':'Text match found · Following your voice';
+ }else $('confidence').textContent=result.searching?'Searching the full पाठ · Keep reciting to confirm your place':'Waiting for a clearer phrase · Holding your place';
 }
 function updateListeningUI(active){
  document.body.classList.toggle('listening',active);
  $('listen').textContent=active?'Stop listening':'Start listening';$('listen').setAttribute('aria-pressed',String(active));
  $('mobile-listen').textContent=active?'Stop listening':'Start listening';$('mobile-listen').setAttribute('aria-pressed',String(active));
  $('status-title').textContent=active?'Listening to your पाठ…':'Aap padhiye, hum saath hain.';
- $('status-description').textContent=active?'Read naturally. Tap a line any time to help us find your place.':'Turn on your microphone. The current line will light up as you recite.';
+ $('status-description').textContent=active?'Begin anywhere in the पाठ. We will find your line as you recite.':'Turn on your microphone and begin anywhere. We will find and highlight your line.';
 }
 function stopListening(){wantsListening=false;clearTimeout(restartTimer);recognition?.abort();recognition=null;previousFinal='';updateListeningUI(false);}
 function scheduleRestart(){
@@ -78,7 +81,7 @@ function startSession(){
  if(!wantsListening)return;
  const session=new Recognition();recognition=session;
  session.lang='hi-IN';session.continuous=true;session.interimResults=true;session.maxAlternatives=3;
- session.onstart=()=>{if(session!==recognition||!wantsListening)return;setMessage('Microphone is on. Waiting for a recognizable phrase.');updateListeningUI(true);};
+ session.onstart=()=>{if(session!==recognition||!wantsListening)return;setMessage('Microphone is on. Begin anywhere—we are finding your starting line.');updateListeningUI(true);};
  session.onresult=event=>{
   if(session!==recognition||!wantsListening)return;
   retryCount=0;setMessage('');
@@ -106,7 +109,7 @@ $('listen').addEventListener('click',()=>{
  if(wantsListening){stopListening();setMessage('Listening stopped. Your reading position is saved.');return;}
  if(!Recognition){setMessage('This browser does not support speech recognition. Try Chrome. You can still read, select lines, and test matching below.');return;}
  if(!window.isSecureContext){setMessage('Microphone access needs HTTPS or localhost. Open this site at http://localhost:5173.');return;}
- wantsListening=true;retryCount=0;previousFinal='';setMessage('Requesting microphone access…');updateListeningUI(true);showReader();startSession();
+ wantsListening=true;retryCount=0;previousFinal='';tracker.startTracking();$('transcript').textContent='Begin reciting from any line…';$('confidence').textContent='Finding your starting line across the full पाठ';setMessage('Requesting microphone access…');updateListeningUI(true);showReader();startSession();
 });
 $('verses').addEventListener('click',event=>{const line=event.target.closest('[data-index]');if(line){const index=Number(line.dataset.index);clearSearch();setPosition(index,true);}});
 $('sections').addEventListener('change',event=>{clearSearch();setPosition(Number(event.target.value),true);});
