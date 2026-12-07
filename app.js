@@ -1,5 +1,5 @@
-import {verses as originalVerses} from './text-data.js?v=1.2.1';
-import {TextTracker,normalize} from './matcher.js?v=1.2.1';
+import {verses as originalVerses} from './text-data.js?v=1.2.2';
+import {TextTracker,normalize} from './matcher.js?v=1.2.2';
 const $=id=>document.getElementById(id);
 const storage={get(key,fallback){try{return JSON.parse(localStorage.getItem('saathi:'+key))??fallback;}catch{return fallback;}},set(key,value){try{localStorage.setItem('saathi:'+key,JSON.stringify(value));}catch{/* Reading still works when storage is unavailable. */}}};
 let verses=storage.get('custom',null)||originalVerses;
@@ -65,6 +65,7 @@ function applySpeech(text,final){
 }
 function updateListeningUI(active){
  document.body.classList.toggle('listening',active);
+ $('live-transcript-status').textContent=active?'Listening · Waiting for words':'Microphone off';
  $('listen').textContent=active?'Stop listening':'Start listening';$('listen').setAttribute('aria-pressed',String(active));
  $('mobile-listen').textContent=active?'Stop listening':'Start listening';$('mobile-listen').setAttribute('aria-pressed',String(active));
  $('status-title').textContent=active?'Listening to your पाठ…':'Aap padhiye, hum saath hain.';
@@ -88,6 +89,8 @@ function startSession(){
   // Use the newest changed result, not the entire accumulating browser transcript.
   for(let i=event.resultIndex;i<event.results.length;i++){
    const result=event.results[i],text=result[0].transcript;
+   $('live-transcript').value=text;
+   $('live-transcript-status').textContent=text.trim()?(result.isFinal?'Recognized phrase':'Recognizing…'):'Listening · No words returned';
    applySpeech(text,result.isFinal);
    if(!normalize(text).includes(' ') && previousFinal)applySpeech(previousFinal+' '+text,result.isFinal);
    if(result.isFinal)previousFinal=text.split(/\s+/).slice(-8).join(' ');
@@ -109,7 +112,7 @@ $('listen').addEventListener('click',()=>{
  if(wantsListening){stopListening();setMessage('Listening stopped. Your reading position is saved.');return;}
  if(!Recognition){setMessage('This browser does not support speech recognition. Try Chrome. You can still read, select lines, and test matching below.');return;}
  if(!window.isSecureContext){setMessage('Microphone access needs HTTPS or localhost. Open this site at http://localhost:5173.');return;}
- wantsListening=true;retryCount=0;previousFinal='';tracker.startTracking();$('transcript').textContent='Begin reciting from any line…';$('confidence').textContent='Finding your starting line across the full पाठ';setMessage('Requesting microphone access…');updateListeningUI(true);startSession();showReader();
+ wantsListening=true;retryCount=0;previousFinal='';$('live-transcript').value='';tracker.startTracking();$('transcript').textContent='Begin reciting from any line…';$('confidence').textContent='Finding your starting line across the full पाठ';setMessage('Requesting microphone access…');updateListeningUI(true);startSession();showReader();
 });
 $('verses').addEventListener('click',event=>{const line=event.target.closest('[data-index]');if(line){const index=Number(line.dataset.index);clearSearch();setPosition(index,true);}});
 $('sections').addEventListener('change',event=>{clearSearch();setPosition(Number(event.target.value),true);});

@@ -47,12 +47,15 @@ test('both desktop and mobile controls start and stop the speech service',()=>{
  assert.equal(sessions[0].lang,'hi-IN');assert.equal(elements.get('mobile-listen').attrs['aria-pressed'],'true');
  elements.get('mobile-listen').click();assert.equal(sessions[0].aborted,true);assert.equal(elements.get('listen').attrs['aria-pressed'],'false');
  elements.get('mobile-listen').click();assert.equal(sessions.length,2);assert.equal(sessions[1].started,true);
+ assert.equal(elements.get('live-transcript').value,'');
 });
 test('a browser speech result updates LAST HEARD and highlights its distant line',()=>{
  const {elements,sessions}=boot();elements.get('listen').click();
  const index=originalVerses.findIndex(v=>v.text.includes('सकल सुमंगल'));
  sessions[0].speak(originalVerses[index].text);
  assert.equal(elements.get('transcript').textContent,originalVerses[index].text);
+ assert.equal(elements.get('live-transcript').value,originalVerses[index].text);
+ assert.equal(elements.get('live-transcript-status').textContent,'Recognized phrase');
  assert.equal(elements.get('line-'+index).attrs['aria-current'],'true');
 });
 test('permission denial stops listening and displays its reason',()=>{

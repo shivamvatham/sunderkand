@@ -1003,3 +1003,15 @@ footer a {
     font-variant-numeric: tabular-nums;
 }
 
+
+.live-transcript { margin-top: 24px; padding: 18px 22px; }
+.live-transcript-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.live-transcript-heading label { font-size: 14px; font-weight: 600; }
+.live-transcript-heading span { font-size: 12px; color: var(--muted); }
+.live-transcript textarea { display: block; width: 100%; min-height: 88px; padding: 12px 14px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: 16px/1.8 var(--hindi); }
+.live-transcript textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.live-transcript p { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+@media (max-width: 650px) {
+    .live-transcript { margin-top: 16px; padding: 16px; }
+    .live-transcript-heading { gap: 6px; align-items: flex-start; flex-direction: column; }
+}
