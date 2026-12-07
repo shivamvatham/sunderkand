@@ -1,11 +1,11 @@
 {
   "name": "sunderkand-saathi",
-  "version": "1.2.2",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 5173 --bind 127.0.0.1",
-    "test": "node --test --test-isolation=none matcher.test.js app.test.js",
-    "check": "node --check app.js && node --check matcher.js && node --check text-data.js"
+    "test": "node --test --test-isolation=none matcher.test.js app.test.js audio.test.js",
+    "check": "node --check app.js && node --check matcher.js && node --check whisper-recognizer.js && node --check whisper-worker.js && node --check pcm-worklet.js && node --check audio-utils.js && node --check text-data.js"
   }
 }

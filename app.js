@@ -1,15 +1,21 @@
-import {verses as originalVerses} from './text-data.js?v=1.2.2';
-import {TextTracker,normalize} from './matcher.js?v=1.2.2';
+import {WhisperRecognizer} from './whisper-recognizer.js?v=2.0.0';
+import {verses as originalVerses} from './text-data.js?v=2.0.0';
+import {TextTracker,normalize} from './matcher.js?v=2.0.0';
 const $=id=>document.getElementById(id);
 const storage={get(key,fallback){try{return JSON.parse(localStorage.getItem('saathi:'+key))??fallback;}catch{return fallback;}},set(key,value){try{localStorage.setItem('saathi:'+key,JSON.stringify(value));}catch{/* Reading still works when storage is unavailable. */}}};
 let verses=storage.get('custom',null)||originalVerses;
 if(!Array.isArray(verses)||!verses.length||verses.some(v=>typeof v.text!=='string'||typeof v.section!=='string')) verses=originalVerses;
 let tracker=new TextTracker(verses),position=Math.min(Math.max(0,Number(storage.get('position',0))||0),verses.length-1);
 let fontSize=Math.max(18,Math.min(38,Number(storage.get('font',24))||24));
+let whisper=null;
 let recognition=null,wantsListening=false,restartTimer=null,retryCount=0,previousFinal='';
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 $('follow').checked=storage.get('follow',true);
+$('engine').value=storage.get('engine','whisper');
+if(!['whisper','browser'].includes($('engine').value))$('engine').value='whisper';
+$('whisper-model').value=storage.get('model','small');
+if(!['tiny','base','small'].includes($('whisper-model').value))$('whisper-model').value='small';
 document.body.classList.toggle('dark',storage.get('dark',false));
 function setMessage(message=''){$('message').textContent=message;}
 function render(){
@@ -65,13 +71,15 @@ function applySpeech(text,final){
 }
 function updateListeningUI(active){
  document.body.classList.toggle('listening',active);
+ $('engine').disabled=active;$('whisper-model').disabled=active;
+ if(!active)$('model-download').hidden=true;
  $('live-transcript-status').textContent=active?'Listening · Waiting for words':'Microphone off';
  $('listen').textContent=active?'Stop listening':'Start listening';$('listen').setAttribute('aria-pressed',String(active));
  $('mobile-listen').textContent=active?'Stop listening':'Start listening';$('mobile-listen').setAttribute('aria-pressed',String(active));
  $('status-title').textContent=active?'Listening to your पाठ…':'Aap padhiye, hum saath hain.';
  $('status-description').textContent=active?'Begin anywhere in the पाठ. We will find your line as you recite.':'Turn on your microphone and begin anywhere. We will find and highlight your line.';
 }
-function stopListening(){wantsListening=false;clearTimeout(restartTimer);recognition?.abort();recognition=null;previousFinal='';updateListeningUI(false);}
+function stopListening(){wantsListening=false;whisper?.stop();whisper=null;clearTimeout(restartTimer);recognition?.abort();recognition=null;previousFinal='';updateListeningUI(false);}
 function scheduleRestart(){
  clearTimeout(restartTimer);
  if(!wantsListening)return;
@@ -108,11 +116,47 @@ function startSession(){
  session.onend=()=>{if(session!==recognition)return;if(Date.now()-startedAt<1500)retryCount++;scheduleRestart();};
  try{session.start();}catch{retryCount++;scheduleRestart();}
 }
+function recognitionError(error){
+ stopListening();
+ const messages={NotAllowedError:'Microphone access denied. Allow it in your browser’s site settings.',NotFoundError:'No microphone found. Connect a microphone and try again.',NotReadableError:'The microphone could not start. Close other apps using it and retry.'};
+ setMessage(messages[error.name] || `Whisper could not run: ${error.message}. Try a smaller model, or select Browser speech as a fallback.`);
+ $('live-transcript-status').textContent='Recognition stopped · See error below';
+}
+function updateEngine(){
+ const local=$('engine').value==='whisper';
+ $('whisper-model-setting').hidden=!local;
+ $('privacy').textContent=local?'Whisper processes audio on this device. Model files download on first use; microphone audio is not uploaded or saved.':'Browser speech may send audio to its provider. This site does not save audio.';
+ storage.set('engine',$('engine').value);
+}
+$('engine').addEventListener('change',updateEngine);
+$('whisper-model').addEventListener('change',()=>storage.set('model',$('whisper-model').value));
 $('listen').addEventListener('click',()=>{
  if(wantsListening){stopListening();setMessage('Listening stopped. Your reading position is saved.');return;}
- if(!Recognition){setMessage('This browser does not support speech recognition. Try Chrome. You can still read, select lines, and test matching below.');return;}
+ const local=$('engine').value==='whisper';
+ if(!local&&!Recognition){setMessage('This browser does not support browser speech recognition. Select Whisper instead.');return;}
  if(!window.isSecureContext){setMessage('Microphone access needs HTTPS or localhost. Open this site at http://localhost:5173.');return;}
- wantsListening=true;retryCount=0;previousFinal='';$('live-transcript').value='';tracker.startTracking();$('transcript').textContent='Begin reciting from any line…';$('confidence').textContent='Finding your starting line across the full पाठ';setMessage('Requesting microphone access…');updateListeningUI(true);startSession();showReader();
+ wantsListening=true;retryCount=0;previousFinal='';$('live-transcript').value='';tracker.startTracking();$('transcript').textContent='Begin reciting from any line…';$('confidence').textContent='Finding your starting line across the full पाठ';setMessage('Requesting microphone access…');updateListeningUI(true);
+ if(local){
+  const current=new WhisperRecognizer({
+   onState:message=>{if(whisper!==current||!wantsListening)return;setMessage(message);$('live-transcript-status').textContent=message.startsWith('Whisper is listening')?'Whisper · Listening':message.includes('recognizing')?'Whisper · Recognizing…':'Whisper · Preparing';if(message.startsWith('Whisper is listening'))$('model-download').hidden=true;},
+   onProgress:progress=>{if(whisper!==current||!wantsListening)return;$('model-download').hidden=false;$('model-progress').value=progress;$('model-progress-label').textContent=`Downloading model · ${Math.round(progress)}% of current file`;},
+   onText:(text,info)=>{
+    if(whisper!==current||!wantsListening)return;
+    $('live-transcript').value=text;$('live-transcript-status').textContent=text.trim()?'Whisper · Recognized phrase':'Whisper · No words recognized';
+    applySpeech(text,true);
+    if(text.trim()&&!/[\u0900-\u097f]/.test(text)){
+     setMessage('Whisper returned words outside Devanagari script. Try the Small model or a clearer recording. The raw recognized text is shown above.');
+     return;
+    }
+    const slow=info.milliseconds>info.duration*1000;
+    setMessage(slow?'This model is slower than the incoming audio. Stop and choose Base or Tiny for faster updates.':'Whisper is listening. Highlights update after each audio segment.');
+   },
+   onError:error=>{if(whisper===current)recognitionError(error);},
+  });
+  whisper=current;
+  current.start($('whisper-model').value).catch(error=>{if(whisper===current)recognitionError(error);});
+ }else startSession();
+ showReader();
 });
 $('verses').addEventListener('click',event=>{const line=event.target.closest('[data-index]');if(line){const index=Number(line.dataset.index);clearSearch();setPosition(index,true);}});
 $('sections').addEventListener('change',event=>{clearSearch();setPosition(Number(event.target.value),true);});
@@ -147,5 +191,14 @@ $('custom-file').addEventListener('change',async event=>{
 });
 $('restore').addEventListener('click',()=>{stopListening();verses=originalVerses;tracker=new TextTracker(verses);position=0;storage.set('custom',null);clearSearch();render();setMessage('Complete traditional text restored.');});
 window.addEventListener('pagehide',stopListening);
-if(!Recognition)setMessage('Speech recognition is not available here. Use Chrome to try microphone highlighting. Reading and typed matching still work.');
+updateEngine();
 updateFont();render();
+
+// Keep mobile navigation below the floating transcript, including after font loading.
+if(typeof ResizeObserver !== 'undefined') {
+ const transcriptPanel=document.querySelector('.live-transcript');
+ const transcriptObserver=new ResizeObserver(()=>{
+  document.documentElement.style.setProperty('--transcript-offset',`${Math.ceil(transcriptPanel.getBoundingClientRect().height)+24}px`);
+ });
+ transcriptObserver.observe(transcriptPanel);
+}
