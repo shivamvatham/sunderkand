@@ -10,7 +10,9 @@ Microphone recognition needs HTTPS or localhost and a supported browser. Browser
 
 ## Microphone troubleshooting
 
-If LAST HEARD stays empty, no transcript has reached the matcher. Use **Check microphone · 10 seconds** to measure local input volume. This pauses speech recognition and does not record or upload audio. A detected level only confirms input sound, not recognition of words. Check the reported input device, then try speaking a plain Hindi sentence using Start listening. If direct speech works but recorded chanting does not, try clearer voice-focused playback at moderate volume with less music. This build cannot guarantee browser transcription of sung or recorded chanting.
+Version 1.2.1 restores the original browser speech recognition flow. The separate microphone-level diagnostic was removed. Click **Start listening** and allow the browser to access the microphone. No other microphone stream is opened by this site.
+
+If LAST HEARD remains empty, the browser has not supplied a transcript. Test your own voice first in Chrome with an internet connection. Recognition of chanting played through another device is not guaranteed by this implementation.
 
 ## Features
 
@@ -23,7 +25,7 @@ If LAST HEARD stays empty, no transcript has reached the matcher. Use **Check mi
 
 ## Verify
 
-`npm test` runs fifteen tests for matching, pronunciation differences, unrelated audio, distant recovery, repeats/skips, distant forward/backward jumps, ambiguous phrases, and text completeness. `npm run check` checks JavaScript syntax. Tests use Node 22+ with test isolation disabled to accommodate restricted execution environments.
+`npm test` runs nineteen tests for matching, pronunciation differences, unrelated audio, distant recovery, repeats/skips, distant forward/backward jumps, ambiguous phrases, and text completeness. `npm run check` checks JavaScript syntax. Tests use Node 22+ with test isolation disabled to accommodate restricted execution environments.
 
 Live recognition and microphone permissions must be tested manually in a supported browser. Start at a selected line and try normal chanting, fast chanting, pauses, repeated lines, and nearby background conversation. Accuracy is not guaranteed for fast or unclear recitation. The displayed match strength is a text-similarity assessment, not a calibrated speech-recognition probability.
 
@@ -34,6 +36,7 @@ Live recognition and microphone permissions must be tested manually in a support
 - `matcher.js`: standalone pronunciation-tolerant line tracker.
 - `text-data.js`: traditional verses, public-domain composition by Goswami Tulsidas.
 - `matcher.test.js`: matching and completeness checks.
+- `app.test.js`: app startup, listening controls, speech-result handling, and permission failures with a simulated browser.
 
 Traditional verse transcription sourced from https://www.shriramayanmandir.org/sundarkand/ . Only the original verses are included, not the modern explanations. Text editions and spelling vary; use the import control for your preferred version.
 

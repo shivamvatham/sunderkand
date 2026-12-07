@@ -1,11 +1,11 @@
 {
   "name": "sunderkand-saathi",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 5173 --bind 127.0.0.1",
-    "test": "node --test --test-isolation=none matcher.test.js",
+    "test": "node --test --test-isolation=none matcher.test.js app.test.js",
     "check": "node --check app.js && node --check matcher.js && node --check text-data.js"
   }
 }

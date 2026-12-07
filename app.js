@@ -1,5 +1,5 @@
-import {verses as originalVerses} from './text-data.js?v=1.2.0';
-import {TextTracker,normalize} from './matcher.js?v=1.2.0';
+import {verses as originalVerses} from './text-data.js?v=1.2.1';
+import {TextTracker,normalize} from './matcher.js?v=1.2.1';
 const $=id=>document.getElementById(id);
 const storage={get(key,fallback){try{return JSON.parse(localStorage.getItem('saathi:'+key))??fallback;}catch{return fallback;}},set(key,value){try{localStorage.setItem('saathi:'+key,JSON.stringify(value));}catch{/* Reading still works when storage is unavailable. */}}};
 let verses=storage.get('custom',null)||originalVerses;
@@ -7,7 +7,6 @@ if(!Array.isArray(verses)||!verses.length||verses.some(v=>typeof v.text!=='strin
 let tracker=new TextTracker(verses),position=Math.min(Math.max(0,Number(storage.get('position',0))||0),verses.length-1);
 let fontSize=Math.max(18,Math.min(38,Number(storage.get('font',24))||24));
 let recognition=null,wantsListening=false,restartTimer=null,retryCount=0,previousFinal='';
-let micCheckId=0,micStream=null,micContext=null,micFrame=null,micTimer=null,speechWaitTimer=null;
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 $('follow').checked=storage.get('follow',true);
@@ -71,55 +70,7 @@ function updateListeningUI(active){
  $('status-title').textContent=active?'Listening to your पाठ…':'Aap padhiye, hum saath hain.';
  $('status-description').textContent=active?'Begin anywhere in the पाठ. We will find your line as you recite.':'Turn on your microphone and begin anywhere. We will find and highlight your line.';
 }
-// Local input-level diagnostics are independent of the browser's speech service.
-function stopMicCheck(){
- micCheckId++;clearTimeout(micTimer);cancelAnimationFrame(micFrame);
- micStream?.getTracks().forEach(track=>track.stop());micStream=null;
- const context=micContext;micContext=null;if(context)context.close().catch(()=>{});
- $('check-mic').textContent='Check microphone · 10 seconds';$('check-mic').setAttribute('aria-pressed','false');
- $('mic-level').value=0;
-}
-$('check-mic').addEventListener('click',async()=>{
- if(micContext){stopMicCheck();$('mic-status').textContent='Microphone check stopped.';return;}
- if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){$('mic-status').textContent='Microphone checks require HTTPS or localhost and a supported browser.';return;}
- const AudioContextClass=window.AudioContext||window.webkitAudioContext;
- if(!AudioContextClass){$('mic-status').textContent='Audio-level checks are unavailable in this browser.';return;}
- stopListening();stopMicCheck();const id=micCheckId;
- $('check-mic').textContent='Stop microphone check';$('check-mic').setAttribute('aria-pressed','true');
- $('mic-status').textContent='Allow microphone access, then speak or play the recording nearby. Highlighting is paused during this check.';
- try{
-  micContext=new AudioContextClass();const context=micContext;
-  const resumed=context.resume();
-  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  if(id!==micCheckId){stream.getTracks().forEach(track=>track.stop());return;}
-  micStream=stream;await resumed;if(id!==micCheckId)return;
-  const analyser=context.createAnalyser();analyser.fftSize=1024;
-  const source=context.createMediaStreamSource(stream);source.connect(analyser);
-  const data=new Uint8Array(analyser.fftSize);let peak=0;
-  const device=stream.getAudioTracks()[0]?.label||'Default microphone';
-  $('mic-status').textContent=`Checking ${device}. Speak or play the recording now.`;
-  const measure=()=>{
-   if(id!==micCheckId)return;
-   analyser.getByteTimeDomainData(data);let sum=0;
-   for(const sample of data)sum+=((sample-128)/128)**2;
-   const rms=Math.sqrt(sum/data.length);peak=Math.max(peak,rms);
-   $('mic-level').value=Math.min(100,Math.round(rms*500));
-   micFrame=requestAnimationFrame(measure);
-  };
-  measure();
-  micTimer=setTimeout(()=>{
-   if(id!==micCheckId)return;
-   stopMicCheck();
-   $('mic-status').textContent=peak>=0.008?
-    `Sound reached ${device}. If LAST HEARD stays empty after Start listening, the browser is not returning recognized words. Try speaking a Hindi sentence without music first.`:
-    `Very little sound reached ${device}. Check the browser/OS input device, microphone mute, and recording volume; move the playback phone closer.`;
-  },10000);
- }catch(error){
-  if(id!==micCheckId)return;stopMicCheck();
-  $('mic-status').textContent=error.name==='NotAllowedError'?'Microphone access denied. Allow access in the browser’s site settings.':error.name==='NotFoundError'?'No microphone found. Check the connected input device.':`Could not check the microphone (${error.name}). Check browser and system microphone settings.`;
- }
-});
-function stopListening(){wantsListening=false;clearTimeout(speechWaitTimer);clearTimeout(restartTimer);recognition?.abort();recognition=null;previousFinal='';updateListeningUI(false);}
+function stopListening(){wantsListening=false;clearTimeout(restartTimer);recognition?.abort();recognition=null;previousFinal='';updateListeningUI(false);}
 function scheduleRestart(){
  clearTimeout(restartTimer);
  if(!wantsListening)return;
@@ -130,10 +81,10 @@ function startSession(){
  if(!wantsListening)return;
  const session=new Recognition();recognition=session;
  session.lang='hi-IN';session.continuous=true;session.interimResults=true;session.maxAlternatives=3;
- session.onstart=()=>{if(session!==recognition||!wantsListening)return;clearTimeout(speechWaitTimer);speechWaitTimer=setTimeout(()=>{if(session===recognition&&wantsListening)setMessage('No recognized words received. Try speaking a Hindi sentence yourself. Use Check microphone to verify input sound, and check your internet connection.');},12000);setMessage('Microphone is on. Begin anywhere—we are finding your starting line.');updateListeningUI(true);};
+ session.onstart=()=>{if(session!==recognition||!wantsListening)return;setMessage('Microphone is on. Waiting for a recognizable phrase.');updateListeningUI(true);};
  session.onresult=event=>{
   if(session!==recognition||!wantsListening)return;
-  retryCount=0;clearTimeout(speechWaitTimer);setMessage('');
+  retryCount=0;setMessage('');
   // Use the newest changed result, not the entire accumulating browser transcript.
   for(let i=event.resultIndex;i<event.results.length;i++){
    const result=event.results[i],text=result[0].transcript;
@@ -147,18 +98,18 @@ function startSession(){
   const fatal={ 'not-allowed':'Microphone access was denied. Allow it in your browser’s site settings, then try again.', 'service-not-allowed':'Speech recognition is disabled in this browser. Try a supported version of Chrome.', 'audio-capture':'No microphone is available. Connect a microphone and try again.', 'language-not-supported':'Hindi recognition is unavailable in this browser. Try Chrome with an internet connection.'};
   if(fatal[event.error]){stopListening();setMessage(fatal[event.error]);return;}
   if(event.error==='network'){retryCount++;setMessage('The browser speech service is unavailable. Check your internet connection. Reconnecting…');}
-  else if(event.error==='no-speech'){$('confidence').textContent='The browser returned no recognized speech';setMessage('No speech recognized. Try speaking directly into the microphone without music, or use Check microphone to test the input.');}
+  else if(event.error==='no-speech'){$('confidence').textContent='No speech detected · Your place is unchanged';}
   else if(event.error!=='aborted'){retryCount++;setMessage(`Speech recognition interrupted (${event.error}). Reconnecting…`);}
  };
  const startedAt=Date.now();
- session.onend=()=>{if(session!==recognition)return;clearTimeout(speechWaitTimer);if(Date.now()-startedAt<1500)retryCount++;scheduleRestart();};
+ session.onend=()=>{if(session!==recognition)return;if(Date.now()-startedAt<1500)retryCount++;scheduleRestart();};
  try{session.start();}catch{retryCount++;scheduleRestart();}
 }
 $('listen').addEventListener('click',()=>{
  if(wantsListening){stopListening();setMessage('Listening stopped. Your reading position is saved.');return;}
  if(!Recognition){setMessage('This browser does not support speech recognition. Try Chrome. You can still read, select lines, and test matching below.');return;}
  if(!window.isSecureContext){setMessage('Microphone access needs HTTPS or localhost. Open this site at http://localhost:5173.');return;}
- stopMicCheck();wantsListening=true;retryCount=0;previousFinal='';tracker.startTracking();$('transcript').textContent='Begin reciting from any line…';$('confidence').textContent='Finding your starting line across the full पाठ';setMessage('Requesting microphone access…');updateListeningUI(true);showReader();startSession();
+ wantsListening=true;retryCount=0;previousFinal='';tracker.startTracking();$('transcript').textContent='Begin reciting from any line…';$('confidence').textContent='Finding your starting line across the full पाठ';setMessage('Requesting microphone access…');updateListeningUI(true);startSession();showReader();
 });
 $('verses').addEventListener('click',event=>{const line=event.target.closest('[data-index]');if(line){const index=Number(line.dataset.index);clearSearch();setPosition(index,true);}});
 $('sections').addEventListener('change',event=>{clearSearch();setPosition(Number(event.target.value),true);});
@@ -192,6 +143,6 @@ $('custom-file').addEventListener('change',async event=>{
  event.target.value='';
 });
 $('restore').addEventListener('click',()=>{stopListening();verses=originalVerses;tracker=new TextTracker(verses);position=0;storage.set('custom',null);clearSearch();render();setMessage('Complete traditional text restored.');});
-window.addEventListener('pagehide',()=>{stopListening();stopMicCheck();});
+window.addEventListener('pagehide',stopListening);
 if(!Recognition)setMessage('Speech recognition is not available here. Use Chrome to try microphone highlighting. Reading and typed matching still work.');
 updateFont();render();
