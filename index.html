@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="theme-color" content="#8c3728">
     <meta name="description" content="Read the complete Sunderkand with free microphone-assisted line highlighting.">
     <title>Sunderkand Saathi · सुंदरकाण्ड साथी</title>
@@ -44,7 +44,7 @@
                     </div>
                 </section>
                 <section class="panel settings">
-                    <div class="panel-heading">Make it yours</div><label class="setting">Follow highlighted line <input
+                    <div class="panel-heading">Make it yours</div><label class="setting">Auto-jump to current line <input
                             id="follow" type="checkbox" role="switch" checked></label>
                     <div class="setting"><span>Text size</span>
                         <div class="stepper"><button id="smaller" aria-label="Decrease text size">A−</button><span
@@ -94,6 +94,10 @@
                 href="https://www.shriramayanmandir.org/sundarkand/" target="_blank"
                 rel="noopener noreferrer">Traditional text source</a></footer>
     </main>
+    <nav class="mobile-dock" aria-label="Reading controls">
+        <button id="mobile-current" class="secondary">Current line</button>
+        <button id="mobile-listen" class="primary" aria-pressed="false">Start listening</button>
+    </nav>
 </body>
 
 </html>

@@ -909,3 +909,86 @@ footer a {
 [hidden] {
     display: none !important
 }
+/* Keep both columns aligned and let every input shrink inside its panel. */
+.workspace > *, .workspace aside > *, .reader-top > div, .setting > *,
+.search, .search input, .reader-bottom > * { min-width: 0; }
+.brand-icon, .header-right, .stepper { flex-shrink: 0; }
+.search { flex: 1; }
+.search input { width: 100%; }
+.setting select { width: 45%; max-width: 155px; min-height: 44px; }
+.stepper button, .icon-button { min-width: 44px; min-height: 44px; }
+.setting { font-size: 14px; }
+.setting input { flex-shrink: 0; }
+.tools input[type=file] { max-width: 100%; }
+.verse { overflow-wrap: anywhere; }
+.verses { overscroll-behavior-y: contain; touch-action: pan-y; }
+.reader { scroll-margin-top: 16px; }
+.reader-bottom { flex-wrap: wrap; }
+.reader-bottom .text-button { min-height: 44px; }
+.mobile-dock { display: none; }
+#message { overflow-wrap: anywhere; }
+@media (min-width: 901px) {
+    .workspace { grid-template-columns: minmax(280px, 305px) minmax(0, 1fr); }
+    .workspace > aside { position: static; }
+    .verses { height: clamp(500px, 72vh, 800px); }
+}
+@media (max-width: 900px) {
+    main { padding-inline: 20px; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .workspace > aside { display: contents; }
+    .companion { grid-row: 1; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; padding: 22px; }
+    .companion .panel-heading, .companion h2, .companion .privacy,
+    .companion .heard, .companion #message { grid-column: 1 / -1; }
+    .companion .voice-art { display: none; }
+    .companion h2 { margin-top: 16px; font-size: 17px; }
+    .companion #status-description { margin: 0; font-size: 14px; }
+    .companion .primary { margin: 0; min-width: 160px; align-self: center; }
+    .companion .privacy { margin: 14px 0; font-size: 12px; }
+    .companion #message:empty { display: none; }
+    .companion .heard { padding-top: 12px; }
+    .heard p { max-height: 100px; overflow-y: auto; }
+    .reader { grid-row: 2; width: 100%; }
+    .settings { grid-row: 3; margin: 0; padding: 20px; }
+    .tip { grid-row: 4; padding: 4px 12px; }
+    .tools { grid-row: 5; margin: 0; }
+    .reader-top { padding: 24px; }
+    .reader-toolbar { padding: 0 24px 16px; }
+    .reading-marker { padding: 16px 24px; }
+    .reading-marker span:last-child { display: inline; }
+    .verses { height: 62vh; height: 62svh; min-height: 280px; max-height: 720px; padding-inline: 14px; }
+    .verse { font-size: var(--reader-size); padding: 20px 24px; }
+    .chapter-badge { display: inline-block; }
+    .settings .setting { min-height: 60px; }
+    .settings .panel-heading { font-size: 16px; }
+    .reader-toolbar > span, .reader-bottom > span { font-size: 12px; }
+    .reader-bottom { padding: 8px 24px; }
+    .search input, .tools textarea { font-size: 16px; }
+    .mobile-dock { position: fixed; z-index: 10; bottom: 0; inset-inline: 0; display: flex; align-items: center; gap: 12px; padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--line); background: var(--paper); box-shadow: 0 -5px 25px #00000008; }
+    .mobile-dock button { flex: 1; width: auto; margin: 0; min-height: 46px; font-size: 14px; padding: 12px; }
+    body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+    footer { line-height: 1.8; }
+}
+@media (max-width: 480px) {
+    main { padding-inline: 12px; }
+    .topbar { padding-inline: 16px; }
+    .intro { padding: 30px 6px; }
+    .intro .eyebrow { line-height: 1.8; letter-spacing: .8px; font-size: 10px; }
+    h1 { font-size: clamp(22px, 6.3vw, 29px); line-height: 1.8; }
+    .companion { grid-template-columns: minmax(0, 1fr); padding: 18px; gap: 0; }
+    .companion .primary { width: 100%; margin-top: 16px; }
+    .reader-top { padding: 22px 18px; gap: 12px; }
+    .reader-top h2 { font-size: 26px; }
+    .chapter-badge { font-size: 11px; padding: 7px 9px; white-space: nowrap; }
+    .reader-toolbar { padding-inline: 18px; gap: 8px; }
+    .search { gap: 6px; }
+    .search input { font-size: 16px; }
+    .reading-marker { padding-inline: 18px; }
+    .reading-marker span:last-child { display: none; }
+    .verses { padding-inline: 8px; }
+    .verse { padding: 19px 20px; line-height: 1.9; }
+    .reader-bottom { padding-inline: 18px; gap: 0 12px; }
+    .reader-bottom .text-button { font-size: 12px; }
+    .mobile-dock { gap: 8px; }
+    .mobile-dock button { font-size: 13px; }
+    .settings .text-button, .tools .text-button { font-size: 14px; }
+}

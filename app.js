@@ -24,7 +24,19 @@ function render(){
  $('line-count').textContent=`${verses.length} lines`;
  setPosition(position,true);
 }
-function scrollCurrent(){const line=document.getElementById('line-'+position), container=$('verses');if(line)container.scrollTo({top:container.scrollTop+line.getBoundingClientRect().top-container.getBoundingClientRect().top-container.clientHeight/2+line.clientHeight/2,behavior:reducedMotion.matches?'instant':'smooth'});}
+// Scroll only the reading pane so every new match stays centered without moving the page.
+function scrollCurrent(){
+ const line=document.getElementById('line-'+position), container=$('verses');
+ if(!line || line.hidden)return;
+ const top=container.scrollTop+line.getBoundingClientRect().top-container.getBoundingClientRect().top-container.clientHeight/2+line.clientHeight/2;
+ container.scrollTo({top:Math.max(0,Math.min(top,container.scrollHeight-container.clientHeight)),behavior:reducedMotion.matches?'instant':'smooth'});
+}
+function showReader(){
+ if(window.matchMedia('(max-width: 900px)').matches){
+  document.querySelector('.reader').scrollIntoView({block:'start',behavior:reducedMotion.matches?'instant':'smooth'});
+ }
+ scrollCurrent();
+}
 function setPosition(index,manual=false){
  document.getElementById('line-'+position)?.classList.remove('active');document.getElementById('line-'+position)?.removeAttribute('aria-current');
  position=Math.max(0,Math.min(index,verses.length-1));tracker.select(position);
@@ -34,10 +46,11 @@ function setPosition(index,manual=false){
  $('progress').style.width=`${(position+1)/verses.length*100}%`;
  $('progress-label').textContent=`Line ${position+1} of ${verses.length} · Place saved`;
  storage.set('position',position);
+ $('mobile-current').textContent=`Line ${position+1} · Find my place`;
  if(manual){previousFinal='';$('confidence').textContent='Ready to follow from this line';}
  if($('follow').checked || manual) scrollCurrent();
 }
-function updateFont(){document.documentElement.style.setProperty('--reader-size',fontSize+'px');$('font-label').textContent=fontSize;storage.set('font',fontSize);$('smaller').disabled=fontSize<=18;$('larger').disabled=fontSize>=38;}
+function updateFont(){document.documentElement.style.setProperty('--reader-size',fontSize+'px');$('font-label').textContent=fontSize;storage.set('font',fontSize);if($('follow').checked)requestAnimationFrame(scrollCurrent);$('smaller').disabled=fontSize<=18;$('larger').disabled=fontSize>=38;}
 function applySpeech(text,final){
  $('transcript').textContent=text||'Listening for your voice…';
  if(!text.trim())return;
@@ -50,6 +63,7 @@ function applySpeech(text,final){
 function updateListeningUI(active){
  document.body.classList.toggle('listening',active);
  $('listen').textContent=active?'Stop listening':'Start listening';$('listen').setAttribute('aria-pressed',String(active));
+ $('mobile-listen').textContent=active?'Stop listening':'Start listening';$('mobile-listen').setAttribute('aria-pressed',String(active));
  $('status-title').textContent=active?'Listening to your पाठ…':'Aap padhiye, hum saath hain.';
  $('status-description').textContent=active?'Read naturally. Tap a line any time to help us find your place.':'Turn on your microphone. The current line will light up as you recite.';
 }
@@ -92,9 +106,9 @@ $('listen').addEventListener('click',()=>{
  if(wantsListening){stopListening();setMessage('Listening stopped. Your reading position is saved.');return;}
  if(!Recognition){setMessage('This browser does not support speech recognition. Try Chrome. You can still read, select lines, and test matching below.');return;}
  if(!window.isSecureContext){setMessage('Microphone access needs HTTPS or localhost. Open this site at http://localhost:5173.');return;}
- wantsListening=true;retryCount=0;previousFinal='';setMessage('Requesting microphone access…');updateListeningUI(true);startSession();
+ wantsListening=true;retryCount=0;previousFinal='';setMessage('Requesting microphone access…');updateListeningUI(true);showReader();startSession();
 });
-$('verses').addEventListener('click',event=>{const line=event.target.closest('[data-index]');if(line)setPosition(Number(line.dataset.index),true);});
+$('verses').addEventListener('click',event=>{const line=event.target.closest('[data-index]');if(line){const index=Number(line.dataset.index);clearSearch();setPosition(index,true);}});
 $('sections').addEventListener('change',event=>{clearSearch();setPosition(Number(event.target.value),true);});
 $('follow').addEventListener('change',()=>{storage.set('follow',$('follow').checked);if($('follow').checked)scrollCurrent();});
 $('smaller').addEventListener('click',()=>{fontSize=Math.max(18,fontSize-2);updateFont();});
@@ -102,6 +116,10 @@ $('larger').addEventListener('click',()=>{fontSize=Math.min(38,fontSize+2);updat
 $('theme').addEventListener('click',()=>{document.body.classList.toggle('dark');storage.set('dark',document.body.classList.contains('dark'));});
 $('reset').addEventListener('click',()=>{clearSearch();setPosition(0,true);});
 $('current').addEventListener('click',()=>{clearSearch();scrollCurrent();});
+$('mobile-listen').addEventListener('click',()=>$('listen').click());
+$('mobile-current').addEventListener('click',()=>{clearSearch();showReader();});
+let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if($('follow').checked)scrollCurrent();},150);});
+document.fonts?.ready.then(()=>{if($('follow').checked)scrollCurrent();});
 function clearSearch(){$('search').value='';filterSearch();}
 function filterSearch(){
  const q=normalize($('search').value);let count=0;
