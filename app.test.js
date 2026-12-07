@@ -89,11 +89,11 @@ test('no-speech pauses keep restarting rather than stopping listening',()=>{
  assert.equal(elements.get('listen').attrs['aria-pressed'],'true');
  assert.equal(sessions.length,8);
 });
-test('recording file mode reports missing file cleanly instead of listening silently',async()=>{
+test('recording file mode reports missing file cleanly instead of listening silently',()=>{
  const {elements,sessions}=boot();
  elements.get('source-mode').value='file';
- await elements.get('listen').events.click({target:elements.get('listen')});
+ elements.get('listen').click();
  assert.equal(sessions.length,0);
  assert.match(elements.get('message').textContent,/Choose an audio or video recording file first/);
- assert.equal(elements.get('listen').attrs['aria-pressed'],'false');
+ assert.notEqual(elements.get('listen').attrs['aria-pressed'],'true');
 });

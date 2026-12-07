@@ -9,8 +9,8 @@
     <title>Sunderkand Saathi · सुंदरकाण्ड साथी</title>
     <link rel="icon"
         href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%238c3728'/%3E%3Ctext x='32' y='45' text-anchor='middle' fill='%23fff7e9' font-size='42'%3Eॐ%3C/text%3E%3C/svg%3E">
-    <link rel="stylesheet" href="styles.css?v=2.1.0">
-    <script type="module" src="app.js?v=2.1.0"></script>
+    <link rel="stylesheet" href="styles.css?v=2.1.1">
+    <script type="module" src="app.js?v=2.1.1"></script>
 </head>
 
 <body>
@@ -46,23 +46,19 @@
                     <p id="status-description">Turn on your microphone and begin anywhere. We will find and highlight your line.
                     </p>
                     <div class="source-controls">
-                        <label for="source-mode">Listening source</label>
-                        <select id="source-mode" aria-label="Choose audio source">
-                            <option value="mic" selected>Microphone · Voice or speaker</option>
-                            <option value="tab">Browser tab · YouTube or video</option>
-                            <option value="file">Recording file · Audio or video</option>
+                        <label for="source-mode">Listening mode</label>
+                        <select id="source-mode" aria-label="Choose listening mode">
+                            <option value="mic" selected>Microphone · Voice or speaker recording</option>
+                            <option value="file">Play recording file in this page</option>
                         </select>
                         <div id="recording-file-box" class="recording-box" hidden>
                             <input id="recording-file" type="file" accept="audio/*,video/*" aria-label="Choose audio or video recording">
                             <audio id="recording-audio" controls preload="metadata" hidden></audio>
+                            <small>Play on speakers near your microphone so your browser can hear it.</small>
                         </div>
                     </div>
-                    <button id="listen" class="primary"><span aria-hidden="true">♩</span> Start listening</button>
+                    <button id="listen" class="primary" aria-pressed="false"><span aria-hidden="true">♩</span> Start listening</button>
                     <p id="privacy" class="privacy">Your browser processes speech and may send audio to its speech provider. This site does not save audio.</p>
-                    <div id="input-meter-wrap" class="input-meter" hidden>
-                        <div><span>Audio input</span><span id="audio-input-status">Waiting for audio…</span></div>
-                        <meter id="audio-input-level" min="0" max="100" value="0" aria-label="Live audio input level"></meter>
-                    </div>
                     <div id="message" role="status" aria-live="polite"></div>
                     <div class="heard"><span>LAST HEARD</span>
                         <p id="transcript">Your words will appear here…</p><small id="confidence">Waiting for your

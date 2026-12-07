@@ -1,16 +1,13 @@
-import {verses as originalVerses} from './text-data.js?v=2.1.0';
-import {TextTracker,normalize} from './matcher.js?v=2.1.0';
+import {verses as originalVerses} from './text-data.js?v=2.1.1';
+import {TextTracker,normalize} from './matcher.js?v=2.1.1';
 const $=id=>document.getElementById(id);
 const storage={get(key,fallback){try{return JSON.parse(localStorage.getItem('saathi:'+key))??fallback;}catch{return fallback;}},set(key,value){try{localStorage.setItem('saathi:'+key,JSON.stringify(value));}catch{/* Reading still works when storage is unavailable. */}}};
 let verses=storage.get('custom',null)||originalVerses;
 if(!Array.isArray(verses)||!verses.length||verses.some(v=>typeof v.text!=='string'||typeof v.section!=='string')) verses=originalVerses;
 let tracker=new TextTracker(verses),position=Math.min(Math.max(0,Number(storage.get('position',0))||0),verses.length-1);
 let fontSize=Math.max(18,Math.min(38,Number(storage.get('font',24))||24));
-let recognition=null,wantsListening=false,restartTimer=null,consecutiveErrors=0,previousFinal='',listenAttemptId=0;
-let activeStream=null,activeAudioTrack=null,useTrackStart=true,meterTimer=null,silentMs=0;
-let audioContext=null,analyserNode=null,meterSource=null,elementSource=null,streamDestination=null,recordingObjectUrl='';
+let recognition=null,wantsListening=false,restartTimer=null,consecutiveErrors=0,previousFinal='',recordingObjectUrl='';
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-const AudioCtx=window.AudioContext||window.webkitAudioContext;
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 $('follow').checked=storage.get('follow',true);
 document.body.classList.toggle('dark',storage.get('dark',false));
@@ -77,96 +74,19 @@ function applySpeech(candidates,final,displayText){
 function updateListeningUI(active){
  document.body.classList.toggle('listening',active);
  if($('source-mode'))$('source-mode').disabled=active;
- if($('input-meter-wrap'))$('input-meter-wrap').hidden=!active||!activeStream;
- if(!active){
-  if($('audio-input-level'))$('audio-input-level').value=0;
-  if($('audio-input-status'))$('audio-input-status').textContent='Waiting for audio…';
- }
  $('live-transcript-status').textContent=active?'Listening · Waiting for words':'Microphone off';
  $('listen').textContent=active?'Stop listening':'Start listening';$('listen').setAttribute('aria-pressed',String(active));
  $('mobile-listen').textContent=active?'Stop listening':'Start listening';$('mobile-listen').setAttribute('aria-pressed',String(active));
  $('status-title').textContent=active?'Listening to your पाठ…':'Aap padhiye, hum saath hain.';
  $('status-description').textContent=active?'Begin anywhere in the पाठ. We will find your line as you recite.':'Turn on your microphone and begin anywhere. We will find and highlight your line.';
 }
-function stopMeter(){
- if(meterTimer && typeof clearInterval==='function')clearInterval(meterTimer);
- meterTimer=null;silentMs=0;
- try{meterSource?.disconnect();}catch{}
- meterSource=null;
-}
-function releaseAudio(){
- stopMeter();
- if(activeStream && activeStream!==streamDestination?.stream){
-  for(const track of activeStream.getTracks()){track.onended=null;track.stop();}
- }
- if(activeAudioTrack)activeAudioTrack.onended=null;
- activeStream=null;activeAudioTrack=null;
+function stopListening(){
+ wantsListening=false;clearTimeout(restartTimer);
+ const active=recognition;recognition=null;active?.abort();previousFinal='';
  const audioEl=$('recording-audio');
  if(audioEl && typeof audioEl.pause==='function' && !audioEl.paused)audioEl.pause();
+ updateListeningUI(false);
 }
-function startMeter(stream){
- stopMeter();
- if(!AudioCtx || !stream)return;
- try{
-  if(!audioContext || audioContext.state==='closed')audioContext=new AudioCtx();
-  audioContext.resume().catch(()=>{});
-  if(!analyserNode){analyserNode=audioContext.createAnalyser();analyserNode.fftSize=1024;}
-  if(stream!==streamDestination?.stream){
-   meterSource=audioContext.createMediaStreamSource(stream);
-   meterSource.connect(analyserNode);
-  }
-  const samples=new Uint8Array(analyserNode.fftSize);
-  if($('input-meter-wrap'))$('input-meter-wrap').hidden=false;
-  if(typeof setInterval==='function')meterTimer=setInterval(()=>{
-   if(!wantsListening || !analyserNode)return;
-   analyserNode.getByteTimeDomainData(samples);
-   let sum=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;sum+=v*v;}
-   const level=Math.min(100,Math.round(Math.sqrt(sum/samples.length)*420));
-   if($('audio-input-level'))$('audio-input-level').value=level;
-   if(level>=3){silentMs=0;if($('audio-input-status'))$('audio-input-status').textContent='Audio detected';}
-   else{
-    silentMs+=120;
-    if($('audio-input-status'))$('audio-input-status').textContent=silentMs>=2500?(getSourceMode()==='mic'?'Quiet input · Speak closer or raise volume':'Waiting for audio…'):'Listening for audio…';
-   }
-  },120);
- }catch{}
-}
-async function acquireAudioSource(){
- const mode=getSourceMode();
- if(mode==='mic'){
-  if(!globalThis.navigator?.mediaDevices?.getUserMedia)return null;
-  try{
-   return await globalThis.navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
-  }catch(err){
-   if(err?.name==='NotAllowedError'||err?.name==='PermissionDeniedError')throw new Error('Microphone access was denied. Allow it in your browser’s site settings, then try again.');
-   if(err?.name==='NotFoundError'||err?.name==='DevicesNotFoundError')throw new Error('No microphone is available. Connect a microphone and try again.');
-   return null;
-  }
- }
- if(mode==='tab'){
-  if(!globalThis.navigator?.mediaDevices?.getDisplayMedia)throw new Error('Tab audio sharing is unavailable in this browser. Switch to Microphone mode and play the recording on speakers.');
-  const stream=await globalThis.navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
-  const track=stream.getAudioTracks()[0];
-  if(!track){for(const t of stream.getTracks())t.stop();throw new Error('No tab audio was shared. Choose a browser tab and enable "Share tab audio".');}
-  return stream;
- }
- const audioEl=$('recording-audio');
- if(!audioEl?.src)throw new Error('Choose an audio or video recording file first.');
- if(!AudioCtx)throw new Error('Audio playback routing is unavailable in this browser.');
- if(!audioContext || audioContext.state==='closed'){audioContext=new AudioCtx();elementSource=null;streamDestination=null;analyserNode=null;}
- if(audioContext.state==='suspended')await audioContext.resume();
- if(!analyserNode){analyserNode=audioContext.createAnalyser();analyserNode.fftSize=1024;}
- if(!streamDestination)streamDestination=audioContext.createMediaStreamDestination();
- if(!elementSource){
-  elementSource=audioContext.createMediaElementSource(audioEl);
-  elementSource.connect(analyserNode);
-  elementSource.connect(audioContext.destination);
-  elementSource.connect(streamDestination);
- }
- if(audioEl.paused)await audioEl.play();
- return streamDestination.stream;
-}
-function stopListening(){listenAttemptId++;wantsListening=false;clearTimeout(restartTimer);const active=recognition;recognition=null;active?.abort();previousFinal='';releaseAudio();updateListeningUI(false);}
 function scheduleRestart(elapsed=0){
  clearTimeout(restartTimer);
  if(!wantsListening)return;
@@ -179,39 +99,41 @@ function startSession(){
  const session=new Recognition();recognition=session;
  const mode=getSourceMode();
  session.lang='hi-IN';session.continuous=true;session.interimResults=true;session.maxAlternatives=3;
- let gotResult=false,lastFinalIndex=-1,usedTrackStart=false;
- session.onstart=()=>{if(session!==recognition||!wantsListening)return;setMessage(mode==='tab'?'Listening to shared tab audio…':mode==='file'?'Listening to recording…':'Microphone is on. Waiting for a recognizable phrase.');updateListeningUI(true);};
+ let gotResult=false,lastFinalIndex=-1;
+ session.onstart=()=>{if(session!==recognition||!wantsListening)return;setMessage(mode==='file'?'Listening to recording on speakers…':'Microphone is on. Waiting for a recognizable phrase.');updateListeningUI(true);};
+ session.onsoundstart=()=>{if(session!==recognition||!wantsListening)return;if(!$('live-transcript').value.trim())$('live-transcript-status').textContent='Sound detected…';};
  session.onspeechstart=()=>{if(session!==recognition||!wantsListening)return;if(!$('live-transcript').value.trim())$('live-transcript-status').textContent='Hearing speech…';};
  session.onnomatch=()=>{if(session!==recognition||!wantsListening)return;$('confidence').textContent='Speech heard · Recite a few more words to match';};
  session.onresult=event=>{
   if(session!==recognition||!wantsListening)return;
   gotResult=true;consecutiveErrors=0;setMessage('');
-  let latestText='',latestIsFinal=false;
+  let latestText='',latestIsFinal=false,hasUpdate=false;
   for(let i=event.resultIndex;i<event.results.length;i++){
    const result=event.results[i],alts=[];
    for(let a=0;a<result.length;a++){const t=result[a]?.transcript?.trim();if(t && !alts.includes(t))alts.push(t);}
    const primary=result[0]?.transcript||'';
-   latestText=primary;latestIsFinal=Boolean(result.isFinal);
+   if(primary || !hasUpdate){latestText=primary;latestIsFinal=Boolean(result.isFinal);hasUpdate=true;}
    const candidates=[];
    for(const alt of alts){
     candidates.push(alt);
     if(previousFinal)candidates.push(previousFinal+' '+alt);
    }
-   if(candidates.length)applySpeech(candidates,latestIsFinal,primary);
+   if(candidates.length)applySpeech(candidates,Boolean(result.isFinal),primary);
    if(result.isFinal && i>lastFinalIndex){
     lastFinalIndex=i;
     const words=(alts[0]||'').split(/\s+/).filter(Boolean);
     if(words.length)previousFinal=(previousFinal?previousFinal.split(/\s+/).concat(words):words).slice(-14).join(' ');
    }
   }
-  const live=$('live-transcript');
-  live.value=latestText;live.scrollTop=live.scrollHeight;
-  $('live-transcript-status').textContent=latestText.trim()?(latestIsFinal?'Recognized phrase':'Recognizing…'):'Listening · No words returned';
+  if(hasUpdate){
+   const live=$('live-transcript');
+   live.value=latestText;live.scrollTop=live.scrollHeight;
+   $('live-transcript-status').textContent=latestText.trim()?(latestIsFinal?'Recognized phrase':'Recognizing…'):'Listening · No words returned';
+  }
  };
  session.onerror=event=>{
   if(session!==recognition||!wantsListening)return;
   const fatal={ 'not-allowed':'Microphone access was denied. Allow it in your browser’s site settings, then try again.', 'service-not-allowed':'Speech recognition is disabled in this browser. Try a supported version of Chrome.', 'audio-capture':'No microphone is available. Connect a microphone and try again.', 'language-not-supported':'Hindi recognition is unavailable in this browser. Try Chrome with an internet connection.'};
-  if(event.error==='audio-capture' && usedTrackStart && (mode==='mic' || mode==='file')){useTrackStart=false;return;}
   if(fatal[event.error]){stopListening();setMessage(fatal[event.error]);return;}
   if(event.error==='network'){consecutiveErrors++;setMessage('The browser speech service is unavailable. Check your internet connection. Reconnecting…');}
   else if(event.error==='no-speech'){$('confidence').textContent='Listening for speech · Your place is unchanged';}
@@ -225,16 +147,6 @@ function startSession(){
   else if(elapsed<350)consecutiveErrors++;
   scheduleRestart(elapsed);
  };
- const track=activeAudioTrack?.readyState==='live'?activeAudioTrack:null;
- if(track && (mode==='tab' || useTrackStart)){
-  try{usedTrackStart=true;session.start(track);return;}
-  catch{
-   usedTrackStart=false;
-   if(mode==='tab'){stopListening();setMessage('Direct tab audio recognition is unavailable in this browser. Switch to Microphone mode and play the recording on speakers.');return;}
-   if(mode==='mic')useTrackStart=false;
-   else setMessage('Playing recording through speakers for microphone recognition.');
-  }
- }
  try{session.start();}catch{consecutiveErrors++;scheduleRestart(0);}
 }
 $('source-mode')?.addEventListener('change',syncSourceUI);
@@ -252,27 +164,17 @@ $('recording-audio')?.addEventListener('ended',()=>{
 $('recording-audio')?.addEventListener('seeked',()=>{
  if(wantsListening){previousFinal='';tracker.startTracking();}
 });
-$('listen').addEventListener('click',async()=>{
+$('listen').addEventListener('click',()=>{
  if(wantsListening){stopListening();setMessage('Listening stopped. Your reading position is saved.');return;}
  if(!Recognition){setMessage('This browser does not support speech recognition. Try Chrome. You can still read and test line matching.');return;}
  if(!window.isSecureContext){setMessage('Microphone access needs HTTPS or localhost. Open this site at http://localhost:5173.');return;}
- const mode=getSourceMode(),attemptId=++listenAttemptId;
- wantsListening=true;consecutiveErrors=0;previousFinal='';$('live-transcript').value='';tracker.startTracking();$('transcript').textContent='Begin reciting from any line…';$('confidence').textContent='Finding your starting line across the full पाठ';setMessage(mode==='tab'?'Choose the browser tab playing your recording…':mode==='file'?'Starting recording playback…':'Requesting microphone access…');updateListeningUI(true);
- if(mode==='mic' && !globalThis.navigator?.mediaDevices?.getUserMedia){startSession();showReader();return;}
- try{
-  const stream=await acquireAudioSource();
-  if(!wantsListening || attemptId!==listenAttemptId){if(stream && stream!==streamDestination?.stream)for(const t of stream.getTracks())t.stop();return;}
-  activeStream=stream;
-  activeAudioTrack=stream?.getAudioTracks()[0]||null;
-  if(activeAudioTrack)activeAudioTrack.onended=()=>{if(wantsListening){stopListening();setMessage(mode==='tab'?'Tab audio sharing ended.':'Audio input disconnected.');}};
-  if(stream)startMeter(stream);
-  updateListeningUI(true);
-  startSession();showReader();
- }catch(err){
-  if(attemptId!==listenAttemptId)return;
-  stopListening();
-  setMessage(err?.message||'Could not access audio input.');
+ const mode=getSourceMode();
+ if(mode==='file'){
+  const audioEl=$('recording-audio');
+  if(!audioEl?.src){setMessage('Choose an audio or video recording file first.');return;}
+  if(typeof audioEl.play==='function')audioEl.play().catch(()=>{});
  }
+ wantsListening=true;consecutiveErrors=0;previousFinal='';$('live-transcript').value='';tracker.startTracking();$('transcript').textContent='Begin reciting from any line…';$('confidence').textContent='Finding your starting line across the full पाठ';setMessage('Requesting microphone access…');updateListeningUI(true);startSession();showReader();
 });
 $('verses').addEventListener('click',event=>{const line=event.target.closest('[data-index]');if(line){const index=Number(line.dataset.index);clearSearch();setPosition(index,true);}});
 $('sections').addEventListener('change',event=>{clearSearch();setPosition(Number(event.target.value),true);});
