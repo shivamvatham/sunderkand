@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="hi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#8c3728">
+    <meta name="description" content="Read the complete Sunderkand with free microphone-assisted line highlighting.">
+    <title>Sunderkand Saathi · सुंदरकाण्ड साथी</title>
+    <link rel="icon"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%238c3728'/%3E%3Ctext x='32' y='45' text-anchor='middle' fill='%23fff7e9' font-size='42'%3Eॐ%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+</head>
+
+<body>
+    <header class="topbar"><a class="brand" href="./"><span class="brand-icon">ॐ</span><span>Sunderkand
+                <b>Saathi</b><small>आपके पाठ का साथी</small></span></a>
+        <div class="header-right"><span class="free-tag">FREE · NO SIGN-UP</span><button id="theme" class="icon-button"
+                aria-label="Toggle dark theme" title="Change theme">◐</button></div>
+    </header>
+    <main>
+        <section class="intro">
+            <div class="eyebrow"><span></span> A LITTLE TECHNOLOGY. A DEEPER CONNECTION.</div>
+            <h1>पाठ में मन लगाइए।<br><span>पंक्तियों का साथ हम निभाएँगे।</span></h1>
+            <p>Read at your own pace. Let your voice guide the highlight.</p>
+            <div class="intro-note">श्रीरामचरितमानस <span>✦</span> गोस्वामी तुलसीदास</div>
+        </section>
+        <div class="workspace">
+            <aside>
+                <section class="panel companion">
+                    <div class="panel-heading"><span class="tiny-icon">✦</span> Your reading companion</div>
+                    <div id="voice-art" class="voice-art" aria-hidden="true">
+                        <i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                    <h2 id="status-title">Aap padhiye, hum saath hain.</h2>
+                    <p id="status-description">Turn on your microphone. The current line will light up as you recite.
+                    </p><button id="listen" class="primary"><span aria-hidden="true">♩</span> Start listening</button>
+                    <p class="privacy">Your browser processes speech. It may send audio to its speech provider. This
+                        site does not save audio.</p>
+                    <div id="message" role="status" aria-live="polite"></div>
+                    <div class="heard"><span>LAST HEARD</span>
+                        <p id="transcript">Your words will appear here…</p><small id="confidence">Waiting for your
+                            voice</small>
+                    </div>
+                </section>
+                <section class="panel settings">
+                    <div class="panel-heading">Make it yours</div><label class="setting">Follow highlighted line <input
+                            id="follow" type="checkbox" role="switch" checked></label>
+                    <div class="setting"><span>Text size</span>
+                        <div class="stepper"><button id="smaller" aria-label="Decrease text size">A−</button><span
+                                id="font-label">24</span><button id="larger" aria-label="Increase text size">A+</button>
+                        </div>
+                    </div><label class="setting">Reading section<select id="sections"
+                            aria-label="Jump to section"></select></label><button id="reset" class="text-button">Start
+                        from the beginning</button>
+                </section>
+                <section class="tip"><span>☀</span>
+                    <div><strong>A clearer connection</strong>
+                        <p>Keep your microphone close. A quiet room and one leading voice help the most.</p>
+                    </div>
+                </section>
+                <details class="panel tools">
+                    <summary>Test or use your own text</summary><label for="test-speech">Try recognized Hindi
+                        speech</label><textarea id="test-speech" rows="3"
+                        placeholder="जामवंत के बचन सुहाए"></textarea><button id="test" class="secondary">Test line
+                        matching</button><label for="custom-file">Use your exact text edition</label><input
+                        id="custom-file" type="file" accept=".txt,text/plain"><small>UTF-8 .txt · one line per reading
+                        phrase · up to 200 KB. Saved only in this browser.</small><button id="restore"
+                        class="text-button">Restore complete Sunderkand</button>
+                </details>
+            </aside>
+            <section class="reader panel" aria-label="Sunderkand text">
+                <div class="reader-top">
+                    <div><span class="eyebrow">THE SACRED TEXT</span>
+                        <h2>श्री सुंदरकाण्ड</h2>
+                    </div><span class="chapter-badge">पञ्चम सोपान</span>
+                </div>
+                <div class="reader-toolbar"><label class="search"><span aria-hidden="true">⌕</span><input id="search"
+                            type="search" placeholder="Find a line / पंक्ति खोजें"
+                            aria-label="Search text"></label><span id="line-count"></span></div>
+                <div id="search-status" role="status"></div>
+                <div class="reading-marker"><span id="current-section">प्रारम्भ</span><span>Tap any line to begin
+                        there</span></div>
+                <div id="verses" class="verses"></div>
+                <div class="reader-bottom"><span id="progress-label">Your place is saved automatically</span><button
+                        id="current" class="text-button">Back to current line</button></div>
+                <div class="progress-track">
+                    <div id="progress"></div>
+                </div>
+            </section>
+        </div>
+        <footer><span>Made for a more mindful पाठ <span class="footer-flower">✦</span> सुंदरकाण्ड साथी</span><span>Free
+                browser speech recognition · Best tested in Chrome</span><a
+                href="https://www.shriramayanmandir.org/sundarkand/" target="_blank"
+                rel="noopener noreferrer">Traditional text source</a></footer>
+    </main>
+</body>
+
+</html>
